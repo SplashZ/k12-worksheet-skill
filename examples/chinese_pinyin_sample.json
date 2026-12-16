@@ -24,12 +24,12 @@
                 { "pinyin": ["bái", "yún"], "answer": "白云" },
                 { "pinyin": ["shān", "shuǐ"], "answer": "山水" },
                 { "pinyin": ["kāi", "xīn"], "answer": "开心" },
-                { "pinyin": ["dà", "yǔ"], "answer": "大雨" },
+                { "pinyin": ["guǒ", "zi"], "answer": "果子" },
                 { "pinyin": ["xiǎo", "niǎo"], "answer": "小鸟" },
                 { "pinyin": ["shū", "běn"], "answer": "书本" },
                 { "pinyin": ["tóng", "xué"], "answer": "同学" },
                 { "pinyin": ["huǒ", "chē"], "answer": "火车" },
-                { "pinyin": ["guǒ", "zi"], "answer": "果子" },
+                { "pinyin": ["dà", "yǔ"], "answer": "大雨" },
                 { "pinyin": ["chǐ", "zi"], "answer": "尺子" }
               ]
             },

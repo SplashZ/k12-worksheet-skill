@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-通用多学科 A4 练习卷 PDF 渲染引擎（零第三方 Python 依赖）。
+通用多学科多纸张练习卷 PDF 渲染引擎（默认 A4，零第三方 Python 依赖）。
 
 输入：标准化 JSON 试卷描述文件（包含元信息 + 多份 sheets，每份支持多页及多题型区块）
 输出：严格按规范目录输出两套文件（试卷与答案分离）：
@@ -10,7 +10,7 @@
   <out-dir>/<学段>/<年级>/<科目>/<YYYY-MM-DD>/题目/{前缀}_完整{N}份.pdf
   <out-dir>/<学段>/<年级>/<科目>/<YYYY-MM-DD>/答案/{前缀}_完整{N}份_答案.pdf
 
-内置 8 种小学高频专用排版区块（section.type）：
+内置 10 种小学高频专用排版区块（section.type）：
   1. calc_grid       : 口算网格（4列×30行等，支持每5行虚线/列间点线/横线或方框或括号作答）
   2. vertical_calc   : 竖式/脱式大留白计算格
   3. pinyin_tianzige : 语文看拼音写词语（标准拼音四线三格 + 虚线十字田字格）
@@ -19,6 +19,8 @@
   6. fill_blank      : 填空/默写/判断题（支持 underline / parens / judge）
   7. word_problem    : 应用题/解答题/阅读理解（支持阅读材料框 + 多行横线或空白答题区）
   8. matching        : 连线题（左右双列圆点配对）
+  9. number_ray      : 沪教版数射线（补缺数 + 双向分层跳格弧线）
+  10. number_wall    : 沪教版数砖墙 / 数字金字塔（内置算术与题面一致性自校验）
 """
 
 from __future__ import annotations
@@ -39,25 +41,47 @@ from history_store import WorksheetHistory, normalize_fingerprint
 
 
 def find_browser_executable() -> str:
-    """查找系统可用的 Chrome 或 Edge 可执行文件用于无头导出 PDF。"""
+    """查找系统可用的 Chrome / Chromium / Edge 可执行文件（兼容 Windows / macOS / Linux）。"""
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
     candidates = [
+        # Windows
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        # macOS
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
     ]
+    if local_app_data:
+        candidates.extend(
+            [
+                os.path.join(local_app_data, r"Google\Chrome\Application\chrome.exe"),
+                os.path.join(local_app_data, r"Microsoft\Edge\Application\msedge.exe"),
+            ]
+        )
     for path in candidates:
         if os.path.exists(path):
             return path
-    for name in ("chrome", "msedge", "chromium", "google-chrome"):
+    for name in (
+        "google-chrome",
+        "google-chrome-stable",
+        "chrome",
+        "msedge",
+        "microsoft-edge",
+        "microsoft-edge-stable",
+        "chromium",
+        "chromium-browser",
+    ):
         found = shutil.which(name)
         if found:
             return found
-    raise FileNotFoundError("未找到 Chrome 或 Microsoft Edge，无法导出 PDF。")
+    raise FileNotFoundError("未找到 Chrome / Chromium 或 Microsoft Edge，无法导出 PDF。")
 
 
 def html_to_pdf(html_content: str, pdf_path: Path, browser_exe: str) -> None:
-    """调用无头 Chrome/Edge 将 HTML 精确导出为无默认页眉页脚的 A4 PDF。"""
+    """调用无头 Chrome/Edge 将 HTML 精确导出为无默认页眉页脚的矢量 PDF。"""
     with tempfile.TemporaryDirectory() as tmpdir:
         html_file = Path(tmpdir) / "worksheet.html"
         html_file.write_text(html_content, encoding="utf-8")
@@ -82,13 +106,13 @@ def html_to_pdf(html_content: str, pdf_path: Path, browser_exe: str) -> None:
 
 
 def _format_math_expr_html(expr: str) -> str:
-    """将算式字符串美化为标准印刷体（真减号 −、乘号 ×、除号 ÷ 与等宽数字）。"""
+    """将算式字符串美化为标准印刷体（真减号 −、乘号 ×、除号 ÷ 与等宽数字，保留紧贴分数如 1/2）。"""
     s = expr.strip()
-    # 替换被空白包围的运算符或常规符号
-    s = re.sub(r"\s*-\s*", " − ", s)
+    # 兼容 ASCII 与已排版的 Unicode 运算符；仅将带空白的 `/` 或 `÷` 转为除号，保留紧贴分数（如 1/2）
+    s = re.sub(r"\s*[-−]\s*", " − ", s)
     s = re.sub(r"\s*\+\s*", " + ", s)
-    s = re.sub(r"\s*\*\s*", " × ", s)
-    s = re.sub(r"\s*/\s*", " ÷ ", s)
+    s = re.sub(r"\s*[*×]\s*", " × ", s)
+    s = re.sub(r"(?:\s+/\s+|\s*÷\s*)", " ÷ ", s)
     s = re.sub(r"\s*=\s*", " = ", s)
     tokens = s.split()
     parts: List[str] = []
@@ -102,22 +126,47 @@ def _format_math_expr_html(expr: str) -> str:
     return "".join(parts)
 
 
-def _format_blanks_html(text: str, answers: Optional[List[str]], with_answers: bool) -> str:
-    """将文本中的 ____ 或 ( ) 渲染为规整作答线/括号，答案版自动红字回填。"""
+def _format_blanks_html(
+    text: str,
+    answers: Optional[List[str]],
+    with_answers: bool,
+    style: str = "underline",
+) -> str:
+    """将文本中的 ____ 或 ( ) / （ ）渲染为规整作答线或括号，答案版自动红字回填。"""
     escaped = html.escape(text)
     ans_iter = iter(answers or [])
 
     def repl_underline(match: re.Match) -> str:
         length = len(match.group(0))
         width_mm = max(14, min(48, length * 3.5))
+        if style == "parens":
+            val = html.escape(next(ans_iter, "")) if with_answers else ""
+            ans_html = f'<span class="ans-val">{val}</span>' if with_answers else ""
+            return f'（<span class="fb-parens-inner" style="min-width:{max(12, width_mm - 2):.1f}mm;">{ans_html}</span>）'
         if with_answers:
             val = html.escape(next(ans_iter, ""))
             return f'<span class="inline-blank" style="min-width:{width_mm}mm;"><span class="ans-val">{val}</span></span>'
         return f'<span class="inline-blank" style="min-width:{width_mm}mm;"></span>'
 
-    # 匹配 3 个及以上连续下划线
-    out = re.sub(r"_{3,}", repl_underline, escaped)
-    return out
+    def repl_parens(_match: re.Match) -> str:
+        val = html.escape(next(ans_iter, "")) if with_answers else ""
+        ans_html = f'<span class="ans-val">{val}</span>' if with_answers else ""
+        return f'（<span class="fb-parens-inner">{ans_html}</span>）'
+
+    if style == "parens":
+        out = re.sub(
+            r"_{3,}|[（(]\s*[）)]",
+            lambda m: repl_underline(m) if m.group(0).startswith("_") else repl_parens(m),
+            escaped,
+        )
+        return out
+
+    # 默认 underline 模式：优先匹配 3 个及以上连续下划线；无下划线时兼容空括号占位
+    if re.search(r"_{3,}", escaped):
+        return re.sub(r"_{3,}", repl_underline, escaped)
+    if re.search(r"[（(]\s*[）)]", escaped):
+        return re.sub(r"[（(]\s*[）)]", repl_parens, escaped)
+    return escaped
 
 
 def _render_section_calc_grid(sec: Dict[str, Any], with_answers: bool) -> str:
@@ -139,17 +188,27 @@ def _render_section_calc_grid(sec: Dict[str, Any], with_answers: bool) -> str:
         cells: List[str] = []
         for item in row_items:
             raw_expr = str(item.get("expr", ""))
-            ans_str = html.escape(str(item.get("answer", "")))
+            raw_ans = item.get("answer", "")
+            ans_list = raw_ans if isinstance(raw_ans, list) else [str(raw_ans)]
+            ans_str = html.escape(" / ".join(str(a) for a in ans_list))
             ans_span = f'<span class="ans-val">{ans_str}</span>' if with_answers else ""
-            # 支持括号求未知数（如 "8 + ( ) = 15"）：直接将作答槽嵌在括号内，不再在末尾加多余横线
+            # 支持括号求未知数（含单括号如 "8 + ( ) = 15" 与多括号如 "( ) + ( ) = 10"）
             if re.search(r"[（(]\s*[）)]", raw_expr):
-                parts = re.split(r"[（(]\s*[）)]", raw_expr, maxsplit=1)
-                left_html = _format_math_expr_html(parts[0])
-                right_html = _format_math_expr_html(parts[1])
-                slot = f'<span class="ans-parens">（<span class="ans-parens-inner">{ans_span}</span>）</span>'
+                parts = re.split(r"[（(]\s*[）)]", raw_expr)
+                ans_iter = iter(ans_list)
+                rendered_pieces: List[str] = []
+                for p_i, piece in enumerate(parts):
+                    if piece:
+                        rendered_pieces.append(_format_math_expr_html(piece))
+                    if p_i < len(parts) - 1:
+                        slot_val = html.escape(str(next(ans_iter, "")))
+                        slot_span = f'<span class="ans-val">{slot_val}</span>' if with_answers else ""
+                        rendered_pieces.append(
+                            f'<span class="ans-parens">（<span class="ans-parens-inner">{slot_span}</span>）</span>'
+                        )
                 cells.append(
                     f'<div class="calc-cell"><span class="expr" style="font-size:{font_size}pt;">'
-                    f'{left_html}{slot}{right_html}</span></div>'
+                    f'{"".join(rendered_pieces)}</span></div>'
                 )
             else:
                 expr_html = _format_math_expr_html(raw_expr)
@@ -196,9 +255,10 @@ def _render_section_vertical_calc(sec: Dict[str, Any], with_answers: bool) -> st
 
 
 def _render_tianzige_svg(char: str, size_mm: float, with_answer: bool) -> str:
-    """绘制标准虚线十字田字格，答案模式红字楷体居中。"""
+    """绘制标准虚线十字田字格，答案模式红字楷体按格子尺寸等比居中。"""
+    char_size_mm = size_mm * 0.64
     char_html = (
-        f'<span class="tzg-char">{html.escape(char)}</span>'
+        f'<span class="tzg-char" style="font-size:{char_size_mm:.2f}mm;">{html.escape(char)}</span>'
         if (with_answer and char)
         else ""
     )
@@ -248,16 +308,26 @@ def _render_section_english_lines(sec: Dict[str, Any], with_answers: bool) -> st
     rows: List[str] = []
     for idx, item in enumerate(items, start=1):
         prompt = html.escape(str(item.get("prompt", "")))
-        ans = html.escape(str(item.get("answer", "")))
-        ans_span = f'<span class="en-ans">{ans}</span>' if with_answers else ""
+        raw_ans = str(item.get("answer", ""))
+        ans = html.escape(raw_ans)
+        # 长句略微收紧字号，短词使用标准 16.8pt 使 x-height 精准落于中格、基线紧贴第三红线
+        font_pt = 14.5 if len(raw_ans) > 26 else 16.8
+        ans_svg = (
+            f'<text x="2.5mm" y="7.35mm" dominant-baseline="alphabetic" '
+            f'class="en-ans-svg" style="font-size:{font_pt}pt;">{ans}</text>'
+            if with_answers and raw_ans
+            else ""
+        )
         rows.append(
             f'<div class="en-item">'
             f'<div class="en-prompt"><span class="q-num">{idx}.</span> {prompt}</div>'
-            f'<div class="en-stave">'
-            f'<div class="en-l1"></div><div class="en-l2"></div>'
-            f'<div class="en-l3"></div><div class="en-l4"></div>'
-            f'{ans_span}'
-            f'</div>'
+            f'<svg class="en-stave-svg" width="100%" height="11mm">'
+            f'<line x1="0" x2="100%" y1="0.3mm" y2="0.3mm" stroke="#999" stroke-width="0.6pt"/>'
+            f'<line x1="0" x2="100%" y1="3.7mm" y2="3.7mm" stroke="#d89090" stroke-width="0.55pt" stroke-dasharray="2.4,1.6"/>'
+            f'<line x1="0" x2="100%" y1="7.35mm" y2="7.35mm" stroke="#cc6666" stroke-width="0.65pt"/>'
+            f'<line x1="0" x2="100%" y1="10.7mm" y2="10.7mm" stroke="#999" stroke-width="0.6pt"/>'
+            f'{ans_svg}'
+            f'</svg>'
             f'</div>'
         )
     return f'<div class="en-grid" style="grid-template-columns:repeat({cols},1fr);">{"".join(rows)}</div>'
@@ -298,13 +368,13 @@ def _render_section_choice(sec: Dict[str, Any], with_answers: bool) -> str:
 
 def _render_section_fill_blank(sec: Dict[str, Any], with_answers: bool) -> str:
     cols = int(sec.get("columns", 1))
-    style = sec.get("style", "underline")  # underline | judge
+    style = sec.get("style", "underline")  # underline | parens | judge
     items: List[Dict[str, Any]] = sec.get("items", [])
     blocks: List[str] = []
     for idx, item in enumerate(items, start=1):
         prompt = str(item.get("prompt", ""))
         raw_ans = item.get("answer", "")
-        ans_list = raw_ans if isinstance(raw_ans, list) else [str(raw_ans)]
+        ans_list = [str(a) for a in raw_ans] if isinstance(raw_ans, list) else [str(raw_ans)]
         if style == "judge":
             mark = html.escape(ans_list[0]) if with_answers else "&nbsp;&nbsp;&nbsp;&nbsp;"
             ans_span = f'<span class="ans-val">{mark}</span>' if with_answers else mark
@@ -315,8 +385,13 @@ def _render_section_fill_blank(sec: Dict[str, Any], with_answers: bool) -> str:
                 f'</div>'
             )
         else:
-            if "___" in prompt:
-                rendered = _format_blanks_html(prompt, ans_list, with_answers)
+            has_placeholder = bool(re.search(r"_{3,}|[（(]\s*[）)]", prompt))
+            if has_placeholder:
+                rendered = _format_blanks_html(prompt, ans_list, with_answers, style=style)
+            elif style == "parens":
+                val = html.escape(" / ".join(ans_list)) if with_answers else ""
+                ans_span = f'<span class="ans-val">{val}</span>' if with_answers else ""
+                rendered = f'{html.escape(prompt)}（<span class="fb-parens-inner">{ans_span}</span>）'
             else:
                 val = html.escape(" / ".join(ans_list)) if with_answers else ""
                 ans_span = f'<span class="ans-val">{val}</span>' if with_answers else ""
@@ -397,7 +472,9 @@ def _render_section_matching(sec: Dict[str, Any], with_answers: bool) -> str:
     return f'<div class="match-box">{"".join(rows)}{ans_html}</div>'
 
 
-def _render_section_number_ray(sec: Dict[str, Any], with_answers: bool) -> str:
+def _render_section_number_ray(
+    sec: Dict[str, Any], with_answers: bool, uid_prefix: str = "nr"
+) -> str:
     """
     沪教版特色：数射线（Number Ray）矢量区块。
     支持两种玩法（可同时使用）：
@@ -410,6 +487,10 @@ def _render_section_number_ray(sec: Dict[str, Any], with_answers: bool) -> str:
         start = int(item.get("start", 0))
         end = int(item.get("end", 20))
         step = int(item.get("step", 1))
+        if step <= 0:
+            raise ValueError(f"number_ray 第 {idx} 题 step 必须 > 0，当前为 {step}。")
+        if end <= start:
+            raise ValueError(f"number_ray 第 {idx} 题 end({end}) 必须大于 start({start})。")
         blanks = set(item.get("blanks", []))
         jumps: List[Dict[str, Any]] = item.get("jumps", [])
         prompt = str(item.get("prompt", ""))
@@ -417,27 +498,33 @@ def _render_section_number_ray(sec: Dict[str, Any], with_answers: bool) -> str:
         eq_ans = str(item.get("answer", ""))
 
         ticks = list(range(start, end + 1, step))
-        n_ticks = max(len(ticks) - 1, 1)
         svg_w = 680.0
-        has_jumps = len(jumps) > 0
-        ray_y = 74.0 if has_jumps else 26.0
-        svg_h = 108.0 if has_jumps else 62.0
+        n_jumps = len(jumps)
+        # 按跳格层数动态抬高射线纵坐标，避免 ≥2 跳时标签压线或 ≥3 跳时弧顶截断
+        if n_jumps > 0:
+            max_ctrl_h = 34.0 + (n_jumps - 1) * 38.0
+            max_peak = max_ctrl_h / 2.0
+            ray_y = max(62.0, 24.0 + max_peak + 14.0)
+        else:
+            ray_y = 26.0
+        svg_h = ray_y + 34.0
         pad_l = 24.0
         pad_r = 34.0
         usable_w = svg_w - pad_l - pad_r
 
         def x_of(val: float) -> float:
-            return pad_l + ((val - start) / (end - start)) * usable_w if end > start else pad_l
+            return pad_l + ((val - start) / (end - start)) * usable_w
 
+        m_base = f"{uid_prefix}-{idx}"
         svg_parts: List[str] = [
-            f'<defs><marker id="nr-arrow-{idx}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">'
+            f'<defs><marker id="{m_base}-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">'
             f'<polygon points="0,0 7,3.5 0,7" fill="#333"/></marker>'
-            f'<marker id="nr-jarrow-r-{idx}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">'
+            f'<marker id="{m_base}-jarrow-r" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">'
             f'<polygon points="0,0 6,3 0,6" fill="#2563eb"/></marker>'
-            f'<marker id="nr-jarrow-l-{idx}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">'
+            f'<marker id="{m_base}-jarrow-l" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">'
             f'<polygon points="0,0 6,3 0,6" fill="#d97706"/></marker></defs>',
             f'<line x1="{pad_l - 8:.1f}" y1="{ray_y:.1f}" x2="{svg_w - 10:.1f}" y2="{ray_y:.1f}" '
-            f'stroke="#222" stroke-width="1.8" marker-end="url(#nr-arrow-{idx})"/>',
+            f'stroke="#222" stroke-width="1.8" marker-end="url(#{m_base}-arrow)"/>',
         ]
 
         # 刻度与数字 / 填空框
@@ -467,16 +554,17 @@ def _render_section_number_ray(sec: Dict[str, Any], with_answers: bool) -> str:
                     f'font-size="12" fill="#222">{t}</text>'
                 )
 
-        # 跳格弧线：按次序分层拉高，右跳蓝色、左跳橙色，避免双向跳格互相遮挡
+        # 跳格弧线：先绘制全部弧线，再绘制带白底描边的标签，避免双向跳格互相遮挡
+        label_parts: List[str] = []
         for j_i, jp in enumerate(jumps):
             x1 = x_of(float(jp["from"]))
             x2 = x_of(float(jp["to"]))
             mid_x = (x1 + x2) / 2.0
             going_right = x2 >= x1
             color = "#2563eb" if going_right else "#d97706"
-            marker = f"nr-jarrow-r-{idx}" if going_right else f"nr-jarrow-l-{idx}"
-            arc_h = 28.0 + j_i * 26.0
-            ctrl_y = max(14.0, ray_y - arc_h)
+            marker = f"{m_base}-jarrow-r" if going_right else f"{m_base}-jarrow-l"
+            arc_h = 34.0 + j_i * 38.0
+            ctrl_y = ray_y - arc_h
             svg_parts.append(
                 f'<path d="M {x1:.1f} {ray_y - 6:.1f} Q {mid_x:.1f} {ctrl_y:.1f} {x2:.1f} {ray_y - 8:.1f}" '
                 f'fill="none" stroke="{color}" stroke-width="1.6" stroke-dasharray="4,2" '
@@ -484,11 +572,19 @@ def _render_section_number_ray(sec: Dict[str, Any], with_answers: bool) -> str:
             )
             lbl = html.escape(str(jp.get("label", "")))
             if lbl:
+                # 贝塞尔弧顶位于 (y0 + 2*ctrl_y + y1)/4；低层标签略微偏离交点，且加白底描边确保清晰
                 peak_y = (ray_y - 6 + 2 * ctrl_y + ray_y - 8) / 4.0 - 4.0
-                svg_parts.append(
-                    f'<text x="{mid_x:.1f}" y="{peak_y:.1f}" text-anchor="middle" '
-                    f'font-size="11.5" font-weight="700" fill="{color}">{lbl}</text>'
+                label_x = mid_x
+                if n_jumps > 1 and j_i == 0:
+                    # 往起点一侧轻偏移，避开上层反向弧线中段
+                    label_x = x1 + (x2 - x1) * 0.36
+                    peak_y = ray_y - 6 - arc_h * 0.44 - 3.5
+                label_parts.append(
+                    f'<text x="{label_x:.1f}" y="{peak_y:.1f}" text-anchor="middle" '
+                    f'font-size="11.5" font-weight="700" fill="{color}" '
+                    f'paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">{lbl}</text>'
                 )
+        svg_parts.extend(label_parts)
 
         prompt_html = (
             f'<div class="nr-prompt"><span class="q-num">{idx}.</span> {html.escape(prompt)}</div>'
@@ -497,7 +593,8 @@ def _render_section_number_ray(sec: Dict[str, Any], with_answers: bool) -> str:
         )
         eq_html = ""
         if eq_prompt or eq_ans:
-            ans_span = f'<span class="ans-val">{html.escape(eq_ans)}</span>' if with_answers else ""
+            ans_formatted = _format_math_expr_html(eq_ans) if eq_ans else ""
+            ans_span = f'<span class="expr ans-val">{ans_formatted}</span>' if with_answers else ""
             eq_html = (
                 f'<div class="nr-eq">{html.escape(eq_prompt or "算式：")}'
                 f'<span class="inline-blank" style="min-width:56mm;">{ans_span}</span></div>'
@@ -516,7 +613,7 @@ def _render_section_number_ray(sec: Dict[str, Any], with_answers: bool) -> str:
 def _render_section_number_wall(sec: Dict[str, Any], with_answers: bool) -> str:
     """
     沪教版特色：数砖墙（数字金字塔）矢量区块。
-    规则：下方相邻两格之和等于上方一格，内置算术合法性校验。
+    规则：下方相邻两格之和等于上方一格，内置算术与题面一致性校验。
     """
     cols = int(sec.get("columns", 3))
     items: List[Dict[str, Any]] = sec.get("items", [])
@@ -528,15 +625,32 @@ def _render_section_number_wall(sec: Dict[str, Any], with_answers: bool) -> str:
         if not display or len(display) != len(solution):
             raise ValueError(f"number_wall 第 {idx} 题 display 与 solution 层数不一致。")
 
-        # 自动校验每层算术关系：上格 = 左下 + 右下
-        for r in range(len(solution) - 1):
-            for c in range(len(solution[r])):
-                expected = solution[r + 1][c] + solution[r + 1][c + 1]
-                if solution[r][c] != expected:
+        # 校验每层格数、题面已知数与答案一致，以及算术关系：上格 = 左下 + 右下
+        for r in range(len(solution)):
+            if len(display[r]) != len(solution[r]):
+                raise ValueError(
+                    f"number_wall 第 {idx} 题第 {r+1} 层 display({len(display[r])}格) "
+                    f"与 solution({len(solution[r])}格) 长度不一致。"
+                )
+            for c, disp_v in enumerate(display[r]):
+                if disp_v is not None and disp_v != solution[r][c]:
                     raise ValueError(
-                        f"number_wall 第 {idx} 题算术校验失败：第 {r+1} 层第 {c+1} 格为 "
-                        f"{solution[r][c]}，但下方之和为 {solution[r+1][c]}+{solution[r+1][c+1]}={expected}"
+                        f"number_wall 第 {idx} 题第 {r+1} 层第 {c+1} 格题面已知数({disp_v}) "
+                        f"与答案({solution[r][c]})不一致。"
                     )
+            if r < len(solution) - 1:
+                if len(solution[r + 1]) != len(solution[r]) + 1:
+                    raise ValueError(
+                        f"number_wall 第 {idx} 题金字塔结构非法：第 {r+1} 层有 {len(solution[r])} 格，"
+                        f"但第 {r+2} 层有 {len(solution[r+1])} 格（应为 {len(solution[r]) + 1} 格）。"
+                    )
+                for c in range(len(solution[r])):
+                    expected = solution[r + 1][c] + solution[r + 1][c + 1]
+                    if solution[r][c] != expected:
+                        raise ValueError(
+                            f"number_wall 第 {idx} 题算术校验失败：第 {r+1} 层第 {c+1} 格为 "
+                            f"{solution[r][c]}，但下方之和为 {solution[r+1][c]}+{solution[r+1][c+1]}={expected}"
+                        )
 
         n_rows = len(display)
         bottom_cols = len(display[-1])
@@ -580,7 +694,9 @@ def _render_section_number_wall(sec: Dict[str, Any], with_answers: bool) -> str:
     return f'<div class="nw-grid" style="grid-template-columns:repeat({cols},1fr);">{"".join(cards)}</div>'
 
 
-def render_section(sec: Dict[str, Any], with_answers: bool) -> str:
+def render_section(
+    sec: Dict[str, Any], with_answers: bool, uid_prefix: str = "s0"
+) -> str:
     sec_type = sec.get("type", "fill_blank")
     sec_title = sec.get("title", "")
     title_html = (
@@ -589,21 +705,23 @@ def render_section(sec: Dict[str, Any], with_answers: bool) -> str:
         else ""
     )
 
-    renderers = {
-        "calc_grid": _render_section_calc_grid,
-        "vertical_calc": _render_section_vertical_calc,
-        "pinyin_tianzige": _render_section_pinyin_tianzige,
-        "english_lines": _render_section_english_lines,
-        "choice": _render_section_choice,
-        "fill_blank": _render_section_fill_blank,
-        "word_problem": _render_section_word_problem,
-        "matching": _render_section_matching,
-        "number_ray": _render_section_number_ray,
-        "number_wall": _render_section_number_wall,
-    }
-    if sec_type not in renderers:
-        raise ValueError(f"不支持的区块类型: {sec_type}")
-    body = renderers[sec_type](sec, with_answers)
+    if sec_type == "number_ray":
+        body = _render_section_number_ray(sec, with_answers, uid_prefix=f"{uid_prefix}-nr")
+    else:
+        renderers = {
+            "calc_grid": _render_section_calc_grid,
+            "vertical_calc": _render_section_vertical_calc,
+            "pinyin_tianzige": _render_section_pinyin_tianzige,
+            "english_lines": _render_section_english_lines,
+            "choice": _render_section_choice,
+            "fill_blank": _render_section_fill_blank,
+            "word_problem": _render_section_word_problem,
+            "matching": _render_section_matching,
+            "number_wall": _render_section_number_wall,
+        }
+        if sec_type not in renderers:
+            raise ValueError(f"不支持的区块类型: {sec_type}")
+        body = renderers[sec_type](sec, with_answers)
     fill_cls = " section-fill" if (sec_type == "calc_grid" and sec.get("fill_page")) else ""
     return f'<div class="section{fill_cls}">{title_html}{body}</div>'
 
@@ -703,7 +821,8 @@ def render_document_html(
             """
 
         sections_html = "".join(
-            render_section(sec, with_answers) for sec in page.get("sections", [])
+            render_section(sec, with_answers, uid_prefix=f"p{global_p_num}s{sec_i}")
+            for sec_i, sec in enumerate(page.get("sections", []))
         )
 
         footer_left = (
@@ -739,7 +858,7 @@ def render_document_html(
     width: {page_w}mm;
     background: #ffffff;
     color: #111111;
-    font-family: "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", sans-serif;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }}
@@ -988,14 +1107,13 @@ def render_document_html(
   .tzg-char {{
     position: relative;
     z-index: 1;
-    font-family: "KaiTi", "STKaiti", "SimKai", serif;
-    font-size: 22pt;
+    font-family: "KaiTi", "STKaiti", "SimKai", "Noto Serif CJK SC", serif;
     line-height: 1;
     color: #c62828;
     font-weight: 600;
   }}
 
-  /* 4. 英语四线三格 */
+  /* 4. 英语四线三格（SVG 基线精准对齐第三红线） */
   .en-grid {{
     display: grid;
     column-gap: 7mm;
@@ -1003,28 +1121,15 @@ def render_document_html(
   }}
   .en-item {{ display: flex; flex-direction: column; gap: 1.2mm; }}
   .en-prompt {{ font-size: 9.8pt; color: #222; }}
-  .en-stave {{
-    position: relative;
+  .en-stave-svg {{
+    display: block;
     width: 100%;
     height: 11mm;
+    overflow: visible;
   }}
-  .en-l1, .en-l2, .en-l3, .en-l4 {{
-    position: absolute;
-    left: 0; right: 0;
-    height: 0;
-  }}
-  .en-l1 {{ top: 0; border-top: 0.6pt solid #999; }}
-  .en-l2 {{ top: 33.3%; border-top: 0.55pt dashed #d89090; }}
-  .en-l3 {{ top: 66.6%; border-top: 0.65pt solid #cc6666; }}
-  .en-l4 {{ bottom: 0; border-top: 0.6pt solid #999; }}
-  .en-ans {{
-    position: absolute;
-    left: 3mm;
-    top: 2.2mm;
-    font-family: "Century Gothic", "Avant Garde", "Arial", sans-serif;
-    font-size: 13.8pt;
-    line-height: 1;
-    color: #c62828;
+  .en-ans-svg {{
+    font-family: "Century Gothic", "Futura", "Avant Garde", "Arial", "DejaVu Sans", sans-serif;
+    fill: #c62828;
     font-weight: 500;
   }}
 
@@ -1070,6 +1175,12 @@ def render_document_html(
     vertical-align: baseline;
   }}
   .inline-blank-wide {{ min-width: 28mm; }}
+  .fb-parens-inner {{
+    display: inline-block;
+    min-width: 14mm;
+    text-align: center;
+    padding: 0 1.5mm;
+  }}
 
   /* 7. 应用题/阅读理解 */
   .passage-box {{
@@ -1181,19 +1292,36 @@ def extract_fingerprints(sheets: List[Dict[str, Any]]) -> List[str]:
             for sec in page.get("sections", []):
                 sec_type = sec.get("type", "")
                 if sec_type == "matching":
+                    pairs = sec.get("answer_pairs", [])
                     left = sec.get("left", [])
                     right = sec.get("right", [])
-                    if left or right:
+                    if pairs:
+                        norm_pairs = sorted(normalize_fingerprint(str(p)) for p in pairs)
+                        fps.append(normalize_fingerprint(f"match:{'|'.join(norm_pairs)}"))
+                    elif left or right:
+                        norm_l = sorted(normalize_fingerprint(str(x)) for x in left)
+                        norm_r = sorted(normalize_fingerprint(str(x)) for x in right)
                         fps.append(
-                            normalize_fingerprint(
-                                f"match:{'|'.join(map(str, left))}::{'|'.join(map(str, right))}"
-                            )
+                            normalize_fingerprint(f"match:{'|'.join(norm_l)}::{'|'.join(norm_r)}")
                         )
                     continue
+                passage_title = str(sec.get("passage_title", "")).strip()
                 for item in sec.get("items", []):
                     if sec_type == "choice":
                         opts = "|".join(map(str, item.get("options", [])))
                         key_src = f"{item.get('stem', '')}::{opts}"
+                    elif sec_type == "pinyin_tianzige":
+                        py = (
+                            " ".join(item.get("pinyin", []))
+                            if isinstance(item.get("pinyin"), list)
+                            else str(item.get("pinyin", ""))
+                        )
+                        key_src = f"{py}::{item.get('answer', '')}"
+                    elif sec_type == "english_lines":
+                        key_src = f"{item.get('prompt', '')}::{item.get('answer', '')}"
+                    elif sec_type == "word_problem":
+                        prefix_p = f"{passage_title}::" if passage_title else ""
+                        key_src = f"{prefix_p}{item.get('prompt', '')}"
                     elif sec_type == "number_ray":
                         key_src = f"{item.get('start',0)}-{item.get('end',20)}:{item.get('blanks')}:{item.get('jumps')}:{item.get('answer','')}"
                     elif sec_type == "number_wall":
@@ -1203,7 +1331,6 @@ def extract_fingerprints(sheets: List[Dict[str, Any]]) -> List[str]:
                             item.get("expr")
                             or item.get("stem")
                             or item.get("prompt")
-                            or (" ".join(item.get("pinyin", [])) if isinstance(item.get("pinyin"), list) else item.get("pinyin"))
                             or item.get("answer")
                             or ""
                         )
@@ -1220,6 +1347,7 @@ def render_from_spec(
     sample_only: bool = False,
     ignore_history: bool = False,
     keep_html: bool = False,
+    strict_dedup: bool = False,
 ) -> Dict[str, Tuple[Path, Path]]:
     """
     核心入口：按规范目录输出样卷与完整份数 PDF，并执行批次内及跨天去重校验。
@@ -1263,6 +1391,10 @@ def render_from_spec(
         print(f"  [提示] 本批内重复指纹示例：{local_dups[:5]}")
     if cross_day_dups:
         print(f"  [提示] 跨天历史重复指纹示例：{cross_day_dups[:5]}")
+    if strict_dedup and (local_dups or cross_day_dups):
+        raise ValueError(
+            f"严格去重校验失败：本批内重复={len(local_dups)}，跨天历史重复={len(cross_day_dups)}。"
+        )
 
     # 2. 按严格规范构建目录：<工作区>/<学段>/<年级>/<科目>/<YYYY-MM-DD>/{题目,答案}
     base_dir = Path(out_root) / stage / grade / subject / date_val
@@ -1291,8 +1423,8 @@ def render_from_spec(
     if not sample_only and len(target_sheets) > 1:
         export_bundle("full", target_sheets, f"完整{len(target_sheets)}份")
 
-    # 仅在非 sample_only（或单份即完整份）且未忽略历史时提交到历史库
-    if not ignore_history and (not sample_only or len(all_sheets) == 1):
+    # 仅在正式生成（非 --sample-only）且未忽略历史时提交到历史库，避免预览样卷污染历史去重库
+    if not ignore_history and not sample_only:
         saved = history.commit_batch(
             stage=stage, grade=grade, subject=subject, batch_id=batch_id, fingerprints=fps
         )
@@ -1303,7 +1435,7 @@ def render_from_spec(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="通用多学科小学练习卷渲染引擎（JSON -> 规范目录 A4 PDF 试卷 + 答案）"
+        description="通用多学科小学练习卷渲染引擎（JSON -> 规范目录多纸张 PDF 试卷 + 答案，默认 A4）"
     )
     parser.add_argument("spec_json", type=str, help="试卷描述 JSON 文件路径")
     parser.add_argument(
@@ -1327,12 +1459,17 @@ def main() -> None:
     parser.add_argument(
         "--sample-only",
         action="store_true",
-        help="仅输出第 1 份样卷（供确认排版与难度）",
+        help="仅输出第 1 份样卷（供确认排版与难度，不写入历史去重库）",
     )
     parser.add_argument(
         "--ignore-history",
         action="store_true",
         help="忽略跨天历史去重库（复习旧题时使用）",
+    )
+    parser.add_argument(
+        "--strict-dedup",
+        action="store_true",
+        help="启用严格去重校验（发现本批内重复或跨天重复时立即报错终止）",
     )
     parser.add_argument(
         "--keep-html", action="store_true", help="同时保留中间 HTML 文件便于调试"
@@ -1351,6 +1488,7 @@ def main() -> None:
         sample_only=args.sample_only,
         ignore_history=args.ignore_history,
         keep_html=args.keep_html,
+        strict_dedup=args.strict_dedup,
     )
 
 

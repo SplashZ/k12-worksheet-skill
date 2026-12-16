@@ -8,10 +8,10 @@
   - addsub20            : 20 以内一步加减法（一年级）
   - addsub100           : 100 以内一步加减法（一/二年级）
   - addsub100_chain     : 100 以内连加连减及加减混合（二年级）
-  - muldiv_table        : 表内乘除法（1~9 乘法口诀，二年级）
+  - muldiv_table        : 表内乘除法（2~9 乘法口诀，二年级）
   - mixed_muldiv_addsub : 乘加/乘减/除加/除减两步混合运算（二/三年级）
 
-生成后直接复用 `render_worksheet.py` 导出规范目录的 A4 试卷 PDF 与参考答案 PDF。
+生成后直接复用 `render_worksheet.py` 导出规范目录的试卷 PDF（默认 A4）与参考答案 PDF。
 """
 
 from __future__ import annotations
@@ -222,6 +222,14 @@ def build_pool_addsub100_chain(rng_seed: int = 42) -> Dict[Tuple[str, bool], Lis
         if len(buckets[(pat, hard)]) >= target_per_bucket:
             continue
         seen.add(expr)
+        if pat == "++":
+            fam: Tuple[Any, ...] = ("++", tuple(sorted((a, b, c))))
+        elif pat == "--":
+            fam = ("--", a, tuple(sorted((b, c))))
+        elif pat == "+-":
+            fam = ("mix", tuple(sorted((a, b))), c)
+        else:
+            fam = ("mix", tuple(sorted((a, c))), b)
         buckets[(pat, hard)].append(
             MathProblem(
                 expr=expr,
@@ -230,7 +238,7 @@ def build_pool_addsub100_chain(rng_seed: int = 42) -> Dict[Tuple[str, bool], Lis
                 pat=pat,
                 operands=tuple(sorted((a, b, c))),
                 prefix_key=(a, op1, b),
-                canonical_family=(pat, tuple(sorted((a, b, c)))),
+                canonical_family=fam,
                 has_hard=hard,
             )
         )
@@ -296,6 +304,21 @@ def build_pool_mixed_muldiv_addsub() -> Dict[Tuple[str, bool], List[MathProblem]
                             has_hard=hard,
                         )
                     )
+                # c + a * b
+                if c + prod <= 100:
+                    hard = a >= 6 or b >= 6 or is_carry_100(c, prod)
+                    buckets[("*+", hard)].append(
+                        MathProblem(
+                            expr=f"{c} + {a} * {b} =",
+                            ans=c + prod,
+                            mid=prod,
+                            pat="*+",
+                            operands=tuple(sorted((a, b, c))),
+                            prefix_key=(c, "+", a),
+                            canonical_family=("*+", tuple(sorted((a, b))), c),
+                            has_hard=hard,
+                        )
+                    )
                 # a * b - c
                 if prod - c >= 1:
                     hard = a >= 6 or b >= 6 or is_borrow_100(prod, c)
@@ -326,6 +349,21 @@ def build_pool_mixed_muldiv_addsub() -> Dict[Tuple[str, bool], List[MathProblem]
                             has_hard=hard,
                         )
                     )
+                # c + prod / a
+                if c + b <= 50:
+                    hard = a >= 6 or is_carry_100(c, b)
+                    buckets[("/+", hard)].append(
+                        MathProblem(
+                            expr=f"{c} + {prod} / {a} =",
+                            ans=c + b,
+                            mid=b,
+                            pat="/+",
+                            operands=tuple(sorted((prod, a, c))),
+                            prefix_key=(c, "+", prod),
+                            canonical_family=("/+", prod, a, c),
+                            has_hard=hard,
+                        )
+                    )
                 # prod / a - c
                 if b - c >= 1:
                     hard = a >= 6
@@ -341,6 +379,36 @@ def build_pool_mixed_muldiv_addsub() -> Dict[Tuple[str, bool], List[MathProblem]
                             has_hard=hard,
                         )
                     )
+                # c - prod / a（高频先除后减混合运算，显著扩充 /- 题库）
+                if c - b >= 1 and c >= 10:
+                    hard = a >= 6 or is_borrow_100(c, b)
+                    buckets[("/-", hard)].append(
+                        MathProblem(
+                            expr=f"{c} - {prod} / {a} =",
+                            ans=c - b,
+                            mid=b,
+                            pat="/-",
+                            operands=tuple(sorted((prod, a, c))),
+                            prefix_key=(c, "-", prod),
+                            canonical_family=("/-rev", c, prod, a),
+                            has_hard=hard,
+                        )
+                    )
+            # c - a * b（先乘后减逆序题）
+            for c in range(prod + 2, min(prod + 36, 101)):
+                hard = a >= 6 or b >= 6 or is_borrow_100(c, prod)
+                buckets[("*-", hard)].append(
+                    MathProblem(
+                        expr=f"{c} - {a} * {b} =",
+                        ans=c - prod,
+                        mid=prod,
+                        pat="*-",
+                        operands=tuple(sorted((a, b, c))),
+                        prefix_key=(c, "-", a),
+                        canonical_family=("*-rev", c, tuple(sorted((a, b)))),
+                        has_hard=hard,
+                    )
+                )
     return buckets
 
 
@@ -414,6 +482,8 @@ def optimize_grid(
     iterations: int = 10000,
 ) -> Tuple[List[MathProblem], float]:
     n = len(problems)
+    if n <= 1:
+        return list(problems), 0.0
     adj = build_neighbor_graph(rows, cols)
     sim = [[0.0] * n for _ in range(n)]
     for i in range(n):
@@ -496,9 +566,10 @@ def select_page(
     count: int,
     hard_ratio: float,
     used_fps: Set[str],
+    sheet_used_fps: Set[str],
     sheet_families: Set[Tuple[Any, ...]],
     rng: random.Random,
-) -> List[MathProblem]:
+) -> Tuple[List[MathProblem], int]:
     base_per_pat = count // len(patterns)
     rem_pat = count % len(patterns)
     pat_order = list(patterns)
@@ -509,35 +580,52 @@ def select_page(
     }
 
     selected: List[MathProblem] = []
+    page_fps: Set[str] = set()
     ans_counter: Counter[int] = Counter()
+    reused_count = 0
 
-    def draw(pat: str, is_hard: bool, need: int) -> int:
-        pool = [p for p in buckets[(pat, is_hard)] if p.fingerprint not in used_fps]
+    def draw(
+        pat: str,
+        is_hard: bool,
+        need: int,
+        exclude_fps: Set[str],
+        count_as_reuse: bool = False,
+    ) -> int:
+        nonlocal reused_count
+        pool = [
+            p
+            for p in buckets[(pat, is_hard)]
+            if p.fingerprint not in exclude_fps and p.fingerprint not in page_fps
+        ]
         fresh = [p for p in pool if p.canonical_family not in sheet_families]
         rng.shuffle(fresh)
         rng.shuffle(pool)
         got = 0
 
         def take_from(cands: List[MathProblem], strict_fam: bool) -> None:
-            nonlocal got
+            nonlocal got, reused_count
             while got < need and cands:
                 k = min(25, len(cands))
                 best_i = 0
                 best_sc = (99999, 99999.0)
                 for i in range(k):
                     cand = cands[i]
-                    if cand.fingerprint in used_fps:
+                    if cand.fingerprint in exclude_fps or cand.fingerprint in page_fps:
                         continue
                     sc = (ans_counter[cand.ans], rng.random())
                     if sc < best_sc:
                         best_sc = sc
                         best_i = i
                 chosen = cands.pop(best_i)
-                if chosen.fingerprint in used_fps:
+                if chosen.fingerprint in exclude_fps or chosen.fingerprint in page_fps:
                     continue
                 if strict_fam and chosen.canonical_family in sheet_families:
                     continue
+                if count_as_reuse and chosen.fingerprint in used_fps:
+                    reused_count += 1
                 used_fps.add(chosen.fingerprint)
+                sheet_used_fps.add(chosen.fingerprint)
+                page_fps.add(chosen.fingerprint)
                 sheet_families.add(chosen.canonical_family)
                 ans_counter[chosen.ans] += 1
                 selected.append(chosen)
@@ -545,26 +633,54 @@ def select_page(
 
         take_from(fresh, strict_fam=True)
         if got < need:
-            fallback = [p for p in pool if p.fingerprint not in used_fps]
+            fallback = [
+                p
+                for p in pool
+                if p.fingerprint not in exclude_fps and p.fingerprint not in page_fps
+            ]
             take_from(fallback, strict_fam=False)
         return got
 
     for pat in patterns:
         total_p = pat_counts[pat]
+        pat_capacity = len(buckets[(pat, True)]) + len(buckets[(pat, False)])
+        if total_p > pat_capacity:
+            raise ValueError(
+                f"题型 {pat} 全题库仅 {pat_capacity} 道唯一题，无法满足单面 {total_p} 题（单面总数 {count}）。"
+                f"请调小 --rows / --cols（当前模式单面最多约 {pat_capacity * len(patterns)} 题）。"
+            )
         want_hard = round(total_p * hard_ratio)
         want_easy = total_p - want_hard
-        got_h = draw(pat, True, want_hard)
-        got_e = draw(pat, False, want_easy + (want_hard - got_h))
-        if got_h + got_e < total_p:
-            # 另一桶补足
-            got_extra = draw(pat, True, total_p - got_h - got_e)
-            if got_h + got_e + got_extra < total_p:
-                raise RuntimeError(
-                    f"题型 {pat} 可用新题不足（需要 {total_p}，仅余 {got_h + got_e + got_extra}）。"
-                    f"可减少份数或加 --ignore-history 复习历史题。"
-                )
+        # 第一轮：优先抽取全局（含跨天历史+已出份）未用过的新题
+        got_h = draw(pat, True, want_hard, used_fps)
+        got_e = draw(pat, False, want_easy + (want_hard - got_h), used_fps)
+        got = got_h + got_e
+        if got < total_p:
+            got += draw(pat, True, total_p - got, used_fps)
+        # 第二轮：有限题库跨份耗尽时，优先保证同份内（正反两面）0 重复
+        if got < total_p:
+            rem = total_p - got
+            rem_h = round(rem * hard_ratio)
+            g2h = draw(pat, True, rem_h, sheet_used_fps, count_as_reuse=True)
+            g2e = draw(pat, False, rem - g2h, sheet_used_fps, count_as_reuse=True)
+            got += g2h + g2e
+            if got < total_p:
+                got += draw(pat, True, total_p - got, sheet_used_fps, count_as_reuse=True)
+        # 第三轮：如单份正反总题数 > 全池（如 muldiv_table 双面 200 题 > 128 题池），保证单面内 0 重复
+        if got < total_p:
+            rem = total_p - got
+            rem_h = round(rem * hard_ratio)
+            g3h = draw(pat, True, rem_h, page_fps, count_as_reuse=True)
+            g3e = draw(pat, False, rem - g3h, page_fps, count_as_reuse=True)
+            got += g3h + g3e
+            if got < total_p:
+                got += draw(pat, True, total_p - got, page_fps, count_as_reuse=True)
+        if got < total_p:
+            raise RuntimeError(
+                f"题型 {pat} 可用题目不足（需要 {total_p}，仅得 {got}）。"
+            )
 
-    return selected
+    return selected, reused_count
 
 
 def audit_grid(page: Sequence[MathProblem], rows: int, cols: int) -> Dict[str, Any]:
@@ -650,8 +766,14 @@ def main() -> None:
     grade = args.grade or def_grade
     title = args.title or def_title
     prefix = args.prefix or f"{grade}{def_topic}"
-    rows = args.rows or def_rows
-    cols = args.cols or def_cols
+    rows = args.rows if args.rows is not None else def_rows
+    cols = args.cols if args.cols is not None else def_cols
+    if args.sheets < 1:
+        parser.error("--sheets 必须 >= 1")
+    if rows < 1 or cols < 1:
+        parser.error("--rows 和 --cols 必须 >= 1")
+    if not (0.0 <= args.hard_ratio <= 1.0):
+        parser.error("--hard-ratio 必须在 0.0 到 1.0 之间")
     per_page = rows * cols
     date_val = args.date or datetime.date.today().strftime("%Y-%m-%d")
     seed = args.seed if args.seed is not None else int(date_val.replace("-", ""))
@@ -692,25 +814,30 @@ def main() -> None:
     sides = ("正面", "背面") if args.print_mode == "duplex" else ("单面",)
     sheets_spec: List[Dict[str, Any]] = []
 
+    total_reused = 0
     for s in range(1, target_sheets + 1):
+        sheet_used_fps: Set[str] = set()
         sheet_families: Set[Tuple[Any, ...]] = set()
         pages_spec: List[Dict[str, Any]] = []
         for side_name in sides:
-            raw = select_page(
+            raw, reused = select_page(
                 buckets=buckets,
                 patterns=patterns,
                 count=per_page,
                 hard_ratio=args.hard_ratio,
                 used_fps=used_fps,
+                sheet_used_fps=sheet_used_fps,
                 sheet_families=sheet_families,
                 rng=rng,
             )
+            total_reused += reused
             ordered, energy = optimize_grid(raw, rows=rows, cols=cols, rng=rng)
             st = audit_grid(ordered, rows=rows, cols=cols)
+            reuse_tag = f" | 题库轮换复用={reused}" if reused else ""
             print(
                 f"第 {s} 份 {side_name}: {len(ordered)}题 | "
                 f"进退位/偏难 {st['hard_pct']}% | 相邻同答案={st['same_ans']} | "
-                f"相邻差1={st['near_ans']} | 相邻同前项={st['same_prefix']} | 能量={energy:.1f}"
+                f"相邻差1={st['near_ans']} | 相邻同前项={st['same_prefix']} | 能量={energy:.1f}{reuse_tag}"
             )
             pages_spec.append(
                 {
@@ -732,6 +859,11 @@ def main() -> None:
             )
         sheets_spec.append({"pages": pages_spec})
 
+    if total_reused:
+        print(
+            f"[提示] 当前模式（{args.mode}）全题库共 {total_pool} 题，超出部分已自动启用单面 0 重复轮换复用（共轮换 {total_reused} 题）。"
+        )
+
     spec: Dict[str, Any] = {
         "stage": args.stage,
         "grade": grade,
@@ -739,7 +871,7 @@ def main() -> None:
         "topic": def_topic,
         "prefix": prefix,
         "title": title,
-        "subtitle": f"{def_topic}（每面 {per_page} 题 · 4列×{rows}行）" if cols == 4 else f"{def_topic}（每面 {per_page} 题）",
+        "subtitle": f"{def_topic}（每面 {per_page} 题 · {cols}列×{rows}行）",
         "total_score": per_page,
         "page_size": args.page_size,
         "date": date_val,

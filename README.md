@@ -37,7 +37,7 @@
 k12-worksheet-skill/
 ├── SKILL.md                             # Skill 核心入口与执行流程
 ├── scripts/
-│   ├── render_worksheet.py              # 通用多学科 JSON -> A4 PDF 渲染引擎（10 种版式）
+│   ├── render_worksheet.py              # 通用多学科 JSON -> 多纸张 PDF 渲染引擎（默认 A4，10 种版式）
 │   ├── math_generator.py                # 数学 6 模式口算生成器（0 重复 + 2D 防相似优化）
 │   └── history_store.py                 # 跨天历史去重指纹存储模块
 ├── references/                          # 按需加载的分科与地区规范（Progressive Disclosure）
@@ -60,7 +60,7 @@ k12-worksheet-skill/
 
 ### 环境要求 {#requirements}
 - **Python 3.9+**（无需 `pip install` 任何第三方包）
-- 已安装 **Google Chrome** 或 **Microsoft Edge**（用于无头导出高精度矢量 A4 PDF）
+- 已安装 **Google Chrome**、**Chromium** 或 **Microsoft Edge**（用于无头导出高精度矢量 PDF，兼容 Windows / macOS / Linux）
 
 ### 一键安装 Skill
 
@@ -118,10 +118,11 @@ python -B scripts/math_generator.py `
   --mode addsub100 --stage 小学 --grade 二年级 --subject 数学 `
   --sheets 5 --print-mode single --sample-only --out-dir "."
 
-# 3. 使用通用渲染引擎导出语文/英语/上海特色数学示例卷
+# 3. 使用通用渲染引擎导出语文/英语/上海特色数学示例卷（可通过 --page-size 指定 A4/B5/A3/A4_LANDSCAPE 等）
 python -B scripts/render_worksheet.py examples/shanghai_math_g1_sample.json --print-mode single --out-dir "."
 python -B scripts/render_worksheet.py examples/chinese_pinyin_sample.json --print-mode single --out-dir "."
 python -B scripts/render_worksheet.py examples/english_words_sample.json --print-mode single --out-dir "."
+python -B scripts/render_worksheet.py examples/comprehensive_sample.json --print-mode single --page-size A4 --out-dir "."
 ```
 
 ### 数学内置 `--mode` 一览
