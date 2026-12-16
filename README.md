@@ -66,7 +66,7 @@ k12-worksheet-skill/
 
 #### 方式一：`npx skills` 一键安装（通用跨平台，支持 Antigravity / Claude Code / Codex / Cursor 等）
 ```bash
-npx skills add vitaminbat/k12-worksheet-skill
+npx skills add SplashZ/k12-worksheet-skill
 ```
 
 #### 方式二：Git 一键克隆安装（Antigravity 全局 / 工作区）
@@ -74,16 +74,16 @@ npx skills add vitaminbat/k12-worksheet-skill
 **全局安装（推荐，所有工作区自动生效）：**
 ```powershell
 # Windows (PowerShell)
-git clone https://github.com/vitaminbat/k12-worksheet-skill.git "$HOME\.gemini\config\skills\k12-worksheet-skill"
+git clone https://github.com/SplashZ/k12-worksheet-skill.git "$HOME\.gemini\config\skills\k12-worksheet-skill"
 ```
 ```bash
 # macOS / Linux
-git clone https://github.com/vitaminbat/k12-worksheet-skill.git ~/.gemini/config/skills/k12-worksheet-skill
+git clone https://github.com/SplashZ/k12-worksheet-skill.git ~/.gemini/config/skills/k12-worksheet-skill
 ```
 
 **仅安装到当前项目工作区：**
 ```bash
-git clone https://github.com/vitaminbat/k12-worksheet-skill.git .agents/skills/k12-worksheet-skill
+git clone https://github.com/SplashZ/k12-worksheet-skill.git .agents/skills/k12-worksheet-skill
 ```
 
 #### 一键更新
