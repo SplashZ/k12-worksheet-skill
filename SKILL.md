@@ -1,18 +1,19 @@
 ---
 name: worksheet-generator
 description: >-
-  Generate printable A4 worksheets and matching answer key PDFs for elementary
-  and K12 subjects (Math, Chinese, English, Science, etc.) with zero-duplicate
-  generation, 2D anti-similarity layout, cross-day history deduplication, and
-  standardized filing. Defaults to Shanghai 5-4 curriculum (沪教版数学、牛津上海版英语、统编版语文).
-  Use when the user asks to 出题, 生成练习卷/试卷/口算题卡/看拼音写词语/英语四线三格/数射线/数砖墙,
-  or create printable practice sheets. Do NOT use for answering or explaining a
-  single homework question without generating a printable worksheet.
+  Generate printable worksheets (A4 by default; supports A3/B4/B5/Letter/Landscape)
+  and matching answer key PDFs for elementary and K12 subjects (Math, Chinese,
+  English, Science, etc.) with zero-duplicate generation, 2D anti-similarity
+  layout, cross-day history deduplication, and standardized filing. Defaults to
+  Shanghai 5-4 curriculum (沪教版数学、牛津上海版英语、统编版语文). Use when the user asks to
+  出题, 生成练习卷/试卷/口算题卡/看拼音写词语/英语四线三格/数射线/数砖墙, or create printable
+  practice sheets. Do NOT use for answering or explaining a single homework
+  question without generating a printable worksheet.
 ---
 
 # 多学科练习卷生成 Skill（`worksheet-generator`）
 
-将**内容出题**与**高清 A4 PDF 渲染**解耦，默认适配**上海五四学制**（小学 1–5 年级、初中 6–9 年级；若用户指定其他地区/教材则以用户为准）。
+将**内容出题**与**高清多纸张 PDF 渲染（默认 A4）**解耦，默认适配**上海五四学制**（小学 1–5 年级、初中 6–9 年级；若用户指定其他地区/教材则以用户为准）。
 
 ## 快速路由表（按需查阅，勿一次性全读）
 

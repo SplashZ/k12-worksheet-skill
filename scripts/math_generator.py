@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from history_store import WorksheetHistory, normalize_fingerprint
-from render_worksheet import render_from_spec
+from render_worksheet import PAGE_SIZES_MM, render_from_spec
 
 
 @dataclasses.dataclass(frozen=True)
@@ -624,6 +624,12 @@ def main() -> None:
         required=True,
         help="打印方式（必填）：single=单面打印，duplex=双面打印",
     )
+    parser.add_argument(
+        "--page-size",
+        choices=tuple(PAGE_SIZES_MM.keys()),
+        default="A4",
+        help="纸张格式（默认 A4，支持 A4/A4_LANDSCAPE/A3/A3_LANDSCAPE/B4/B5/LETTER）",
+    )
     parser.add_argument("--rows", type=int, default=None, help="每面行数（默认按模式自动选）")
     parser.add_argument("--cols", type=int, default=None, help="每面列数（默认 4）")
     parser.add_argument(
@@ -735,6 +741,7 @@ def main() -> None:
         "title": title,
         "subtitle": f"{def_topic}（每面 {per_page} 题 · 4列×{rows}行）" if cols == 4 else f"{def_topic}（每面 {per_page} 题）",
         "total_score": per_page,
+        "page_size": args.page_size,
         "date": date_val,
         "sheets": sheets_spec,
     }

@@ -1316,6 +1316,12 @@ def main() -> None:
         help="打印方式（必填）：single=单面打印，duplex=双面打印",
     )
     parser.add_argument(
+        "--page-size",
+        choices=tuple(PAGE_SIZES_MM.keys()),
+        default=None,
+        help="覆盖纸张格式（未指定时取 JSON 中的 page_size 或默认 A4）",
+    )
+    parser.add_argument(
         "--date", type=str, default=None, help="日期目录名（YYYY-MM-DD，默认当天）"
     )
     parser.add_argument(
@@ -1335,6 +1341,8 @@ def main() -> None:
 
     spec_path = Path(args.spec_json)
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    if args.page_size:
+        spec["page_size"] = args.page_size
     render_from_spec(
         spec=spec,
         out_root=Path(args.out_dir),

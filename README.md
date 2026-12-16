@@ -4,7 +4,7 @@
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen.svg)](#requirements)
 
-一个面向小学及 K12 各学科的 **AI Agent 出题 Skill**，将「AI 内容出题」与「高清可打印 A4 PDF 排版引擎」彻底解耦，一键生成可直接双面/单面打印的**练习卷 PDF + 配套红字参考答案 PDF**。
+一个面向小学及 K12 各学科的 **AI Agent 出题 Skill**，将「AI 内容出题」与「高清可打印多纸张 PDF 排版引擎（默认 A4，支持 A3/B4/B5/Letter/横版）」彻底解耦，一键生成可直接双面/单面打印的**练习卷 PDF + 配套红字参考答案 PDF**。
 
 > An open-source Agent Skill for generating printable K12 / elementary school worksheets and matching answer key PDFs across Math, Chinese, English, and Science — featuring zero-dependency PDF rendering, 2D anti-similarity optimization, and cross-day history deduplication.
 
