@@ -62,15 +62,38 @@ k12-worksheet-skill/
 - **Python 3.9+**（无需 `pip install` 任何第三方包）
 - 已安装 **Google Chrome** 或 **Microsoft Edge**（用于无头导出高精度矢量 A4 PDF）
 
-### 作为 Agent Skill 安装
-将本仓库直接克隆到你的全局或工作区 Skill 目录即可自动生效：
+### 一键安装 Skill
 
+#### 方式一：`npx skills` 一键安装（通用跨平台，支持 Antigravity / Claude Code / Codex / Cursor 等）
 ```bash
-# 全局安装（推荐，所有工作区通用）
-git clone https://github.com/vitaminbat/k12-worksheet-skill.git ~/.gemini/config/skills/k12-worksheet-skill
+npx skills add vitaminbat/k12-worksheet-skill
+```
 
-# 或仅安装到当前项目工作区
+#### 方式二：Git 一键克隆安装（Antigravity 全局 / 工作区）
+
+**全局安装（推荐，所有工作区自动生效）：**
+```powershell
+# Windows (PowerShell)
+git clone https://github.com/vitaminbat/k12-worksheet-skill.git "$HOME\.gemini\config\skills\k12-worksheet-skill"
+```
+```bash
+# macOS / Linux
+git clone https://github.com/vitaminbat/k12-worksheet-skill.git ~/.gemini/config/skills/k12-worksheet-skill
+```
+
+**仅安装到当前项目工作区：**
+```bash
 git clone https://github.com/vitaminbat/k12-worksheet-skill.git .agents/skills/k12-worksheet-skill
+```
+
+#### 一键更新
+```powershell
+# Windows (PowerShell)
+git -C "$HOME\.gemini\config\skills\k12-worksheet-skill" pull
+```
+```bash
+# macOS / Linux
+git -C ~/.gemini/config/skills/k12-worksheet-skill pull
 ```
 
 安装后在对话中直接向 Agent 提出需求即可自动触发，例如：
