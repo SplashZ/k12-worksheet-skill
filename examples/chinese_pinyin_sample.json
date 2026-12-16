@@ -1,0 +1,70 @@
+{
+  "stage": "小学",
+  "grade": "一年级",
+  "subject": "语文",
+  "topic": "看拼音写词语与基础练习",
+  "prefix": "一年级语文_看拼音写词语",
+  "title": "一年级语文看拼音写词语专项练习",
+  "subtitle": "一年级语文 · 拼音拼读、田字格规范书写与词语巩固",
+  "total_score": 100,
+  "sheets": [
+    {
+      "pages": [
+        {
+          "score": 100,
+          "sections": [
+            {
+              "type": "pinyin_tianzige",
+              "title": "一、看拼音，写词语（注意把字写端正，每词 4 分，共 48 分）",
+              "columns": 4,
+              "grid_size_mm": 12.5,
+              "items": [
+                { "pinyin": ["chūn", "tiān"], "answer": "春天" },
+                { "pinyin": ["míng", "yuè"], "answer": "明月" },
+                { "pinyin": ["bái", "yún"], "answer": "白云" },
+                { "pinyin": ["shān", "shuǐ"], "answer": "山水" },
+                { "pinyin": ["kāi", "xīn"], "answer": "开心" },
+                { "pinyin": ["dà", "yǔ"], "answer": "大雨" },
+                { "pinyin": ["xiǎo", "niǎo"], "answer": "小鸟" },
+                { "pinyin": ["shū", "běn"], "answer": "书本" },
+                { "pinyin": ["tóng", "xué"], "answer": "同学" },
+                { "pinyin": ["huǒ", "chē"], "answer": "火车" },
+                { "pinyin": ["guǒ", "zi"], "answer": "果子" },
+                { "pinyin": ["chǐ", "zi"], "answer": "尺子" }
+              ]
+            },
+            {
+              "type": "fill_blank",
+              "title": "二、比一比，再组词（每空 3 分，共 24 分）",
+              "columns": 2,
+              "style": "underline",
+              "items": [
+                { "prompt": "日（____）　　目（____）", "answer": ["日子", "目光"] },
+                { "prompt": "木（____）　　禾（____）", "answer": ["木头", "禾苗"] },
+                { "prompt": "开（____）　　升（____）", "answer": ["开门", "升旗"] },
+                { "prompt": "刀（____）　　力（____）", "answer": ["小刀", "力气"] }
+              ]
+            },
+            {
+              "type": "matching",
+              "title": "三、把反义词连起来（每线 4 分，共 16 分）",
+              "left": ["大", "多", "来", "东"],
+              "right": ["少", "去", "西", "小"],
+              "answer_pairs": ["大—小", "多—少", "来—去", "东—西"]
+            },
+            {
+              "type": "fill_blank",
+              "title": "四、按课文内容填空（每空 6 分，共 12 分）",
+              "columns": 1,
+              "style": "underline",
+              "items": [
+                { "prompt": "鹅，鹅，鹅，曲项向天歌。________，红掌拨清波。", "answer": ["白毛浮绿水"] },
+                { "prompt": "江南可采莲，________。", "answer": ["莲叶何田田"] }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

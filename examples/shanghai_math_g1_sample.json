@@ -1,0 +1,98 @@
+{
+  "stage": "小学",
+  "grade": "一年级",
+  "subject": "数学",
+  "topic": "沪教版特色专项练习",
+  "prefix": "一年级数学_沪教特色专项",
+  "title": "上海一年级数学（沪教版）特色题型专项练习",
+  "subtitle": "上海沪教版一年级 · 数射线、数砖墙、加倍与一半、推算题包",
+  "total_score": 100,
+  "sheets": [
+    {
+      "pages": [
+        {
+          "score": 100,
+          "sections": [
+            {
+              "type": "number_ray",
+              "title": "一、数射线（第 1 题每空 3 分，第 2 题 12 分，共 24 分）",
+              "items": [
+                {
+                  "prompt": "在数射线的方框里填上合适的数。",
+                  "start": 0,
+                  "end": 20,
+                  "step": 1,
+                  "blanks": [4, 9, 13, 18]
+                },
+                {
+                  "prompt": "看数射线上的跳格方向，写出综合算式并算出结果。",
+                  "start": 0,
+                  "end": 20,
+                  "step": 1,
+                  "jumps": [
+                    { "from": 5, "to": 14, "label": "+9" },
+                    { "from": 14, "to": 8, "label": "-6" }
+                  ],
+                  "equation_prompt": "算式：",
+                  "answer": "5 + 9 - 6 = 8"
+                }
+              ]
+            },
+            {
+              "type": "number_wall",
+              "title": "二、数砖墙（下面相邻两个数相加等于上面一格的数，共 24 分）",
+              "columns": 3,
+              "items": [
+                {
+                  "display": [[null], [null, 11], [4, 5, 6]],
+                  "solution": [[20], [9, 11], [4, 5, 6]]
+                },
+                {
+                  "display": [[18], [10, null], [null, 3, null]],
+                  "solution": [[18], [10, 8], [7, 3, 5]]
+                },
+                {
+                  "display": [[null], [12, 7], [8, null, null]],
+                  "solution": [[19], [12, 7], [8, 4, 3]]
+                }
+              ]
+            },
+            {
+              "type": "fill_blank",
+              "title": "三、加倍与一半（每空 4 分，共 24 分）",
+              "columns": 2,
+              "style": "underline",
+              "items": [
+                { "prompt": "7 的加倍是 ____", "answer": ["14"] },
+                { "prompt": "16 的一半是 ____", "answer": ["8"] },
+                { "prompt": "____ 的加倍是 18", "answer": ["9"] },
+                { "prompt": "____ 的一半是 6", "answer": ["12"] },
+                { "prompt": "5 的加倍再加 3 是 ____", "answer": ["13"] },
+                { "prompt": "一个数的一半是 4，它的加倍是 ____", "answer": ["16"] }
+              ]
+            },
+            {
+              "type": "calc_grid",
+              "title": "四、推算题包与括号填空（每题 3.5 分，共 28 分）",
+              "columns": 4,
+              "group_rows": 0,
+              "answer_style": "underline",
+              "fill_page": false,
+              "font_size_pt": 11,
+              "items": [
+                { "expr": "4 + 5 =", "answer": "9" },
+                { "expr": "14 + 5 =", "answer": "19" },
+                { "expr": "9 - 4 =", "answer": "5" },
+                { "expr": "19 - 4 =", "answer": "15" },
+                { "expr": "8 + ( ) = 15", "answer": "7" },
+                { "expr": "14 - ( ) = 6", "answer": "8" },
+                { "expr": "( ) + 9 = 16", "answer": "7" },
+                { "expr": "( ) - 7 = 8", "answer": "15" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

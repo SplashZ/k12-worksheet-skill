@@ -1,0 +1,84 @@
+{
+  "stage": "小学",
+  "grade": "三年级",
+  "subject": "英语",
+  "topic": "词汇与基础句型练习",
+  "prefix": "三年级英语_词汇句型",
+  "title": "三年级英语基础词汇与句型专项练习",
+  "subtitle": "三年级英语 · 四线三格规范书写与基础选择",
+  "total_score": 100,
+  "sheets": [
+    {
+      "pages": [
+        {
+          "score": 100,
+          "sections": [
+            {
+              "type": "english_lines",
+              "title": "一、看中文，在四线三格中规范写出英文单词（每题 5 分，共 40 分）",
+              "columns": 2,
+              "items": [
+                { "prompt": "苹果", "answer": "apple" },
+                { "prompt": "书包", "answer": "bag" },
+                { "prompt": "铅笔", "answer": "pencil" },
+                { "prompt": "红色的", "answer": "red" },
+                { "prompt": "小猫", "answer": "cat" },
+                { "prompt": "牛奶", "answer": "milk" },
+                { "prompt": "尺子", "answer": "ruler" },
+                { "prompt": "熊猫", "answer": "panda" }
+              ]
+            },
+            {
+              "type": "choice",
+              "title": "二、选出每组中不同类的一项（每题 6 分，共 24 分）",
+              "option_columns": 4,
+              "items": [
+                {
+                  "stem": "选出不同类的一项（ ）",
+                  "options": ["A. blue", "B. green", "C. book", "D. yellow"],
+                  "answer": "C",
+                  "explanation": "book 是文具，其余三项为颜色。"
+                },
+                {
+                  "stem": "选出不同类的一项（ ）",
+                  "options": ["A. dog", "B. duck", "C. tiger", "D. bread"],
+                  "answer": "D",
+                  "explanation": "bread 是食物，其余三项为动物。"
+                },
+                {
+                  "stem": "选出不同类的一项（ ）",
+                  "options": ["A. nose", "B. face", "C. water", "D. mouth"],
+                  "answer": "C",
+                  "explanation": "water 是饮品，其余三项为身体部位。"
+                },
+                {
+                  "stem": "选出不同类的一项（ ）",
+                  "options": ["A. three", "B. pen", "C. seven", "D. nine"],
+                  "answer": "B",
+                  "explanation": "pen 是文具，其余三项为数字。"
+                }
+              ]
+            },
+            {
+              "type": "matching",
+              "title": "三、情景问答连线（每题 9 分，共 36 分）",
+              "left": [
+                "1. What's your name?",
+                "2. Good morning!",
+                "3. How old are you?",
+                "4. Thank you!"
+              ],
+              "right": [
+                "A. You're welcome.",
+                "B. I'm nine years old.",
+                "C. My name is Lily.",
+                "D. Good morning!"
+              ],
+              "answer_pairs": ["1—C", "2—D", "3—B", "4—A"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "stage": "小学",
+  "grade": "二年级",
+  "subject": "数学",
+  "topic": "单元综合检测",
+  "prefix": "二年级数学_综合检测",
+  "title": "二年级数学综合练习卷",
+  "subtitle": "二年级数学 · 口算、竖式、判断与应用题综合",
+  "total_score": 100,
+  "sheets": [
+    {
+      "pages": [
+        {
+          "score": 100,
+          "sections": [
+            {
+              "type": "calc_grid",
+              "title": "一、直接写出得数（每题 2 分，共 24 分）",
+              "columns": 4,
+              "group_rows": 0,
+              "answer_style": "underline",
+              "fill_page": false,
+              "font_size_pt": 11,
+              "items": [
+                { "expr": "28 + 15 =", "answer": "43" },
+                { "expr": "64 - 27 =", "answer": "37" },
+                { "expr": "7 * 8 =", "answer": "56" },
+                { "expr": "54 / 6 =", "answer": "9" },
+                { "expr": "45 + 39 =", "answer": "84" },
+                { "expr": "81 / 9 =", "answer": "9" },
+                { "expr": "92 - 48 =", "answer": "44" },
+                { "expr": "6 * 9 =", "answer": "54" },
+                { "expr": "36 + 24 - 15 =", "answer": "45" },
+                { "expr": "70 - 25 + 18 =", "answer": "63" },
+                { "expr": "8 * 4 + 12 =", "answer": "44" },
+                { "expr": "63 / 7 + 20 =", "answer": "29" }
+              ]
+            },
+            {
+              "type": "vertical_calc",
+              "title": "二、列竖式计算（每题 6 分，共 18 分）",
+              "columns": 3,
+              "box_height_mm": 32,
+              "items": [
+                { "expr": "47 + 36 =", "answer": "83", "steps": "个位 7+6=13 进1，十位 4+3+1=8" },
+                { "expr": "82 - 59 =", "answer": "23", "steps": "个位 12-9=3，十位 7-5=2" },
+                { "expr": "35 + 28 + 19 =", "answer": "82", "steps": "35+28=63，63+19=82" }
+              ]
+            },
+            {
+              "type": "fill_blank",
+              "title": "三、判断对错，对的打“√”，错的打“×”（每题 4 分，共 16 分）",
+              "columns": 2,
+              "style": "judge",
+              "items": [
+                { "prompt": "1 米等于 100 厘米。", "answer": "√" },
+                { "prompt": "6 个 7 相加可以写成 6 + 7。", "answer": "×" },
+                { "prompt": "三角尺上最大的角是直角。", "answer": "√" },
+                { "prompt": "计算 24 ÷ 6 和 4 × 6 用的是同一句口诀。", "answer": "√" }
+              ]
+            },
+            {
+              "type": "word_problem",
+              "title": "四、解决问题（每题 21 分，共 42 分）",
+              "work_height_mm": 30,
+              "items": [
+                {
+                  "prompt": "图书馆有故事书 46 本，连环画比故事书多 18 本。连环画有多少本？两种书一共有多少本？",
+                  "answer": "46 + 18 = 64（本）；46 + 64 = 110（本）。答：连环画有 64 本，两种书一共有 110 本。"
+                },
+                {
+                  "prompt": "二（1）班有 36 名同学去公园划船，每条小船限坐 4 人，一共需要租几条小船？",
+                  "answer": "36 ÷ 4 = 9（条）。答：一共需要租 9 条小船。"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
